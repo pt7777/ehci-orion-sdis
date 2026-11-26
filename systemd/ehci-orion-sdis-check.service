@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-2.0
+[Unit]
+Description=Check that SDIS is set on Marvell Orion EHCI (ehci_orion_sdis)
+After=multi-user.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/ehci-orion-sdis-check
+TimeoutStartSec=180
+# the script logs with logger itself; stdout would give every line twice
+StandardOutput=null
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,16 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0
+#
+# initramfs-tools hook: put ehci_orion_sdis and its softdep into the initramfs,
+# so that it is loaded before ehci_orion there too.  Installed only when
+# ehci-orion.ko is part of the initramfs.
+PREREQ=""
+prereqs() { echo "$PREREQ"; }
+case "$1" in
+prereqs) prereqs; exit 0;;
+esac
+
+. /usr/share/initramfs-tools/hook-functions
+manual_add_modules ehci_orion_sdis
+copy_file config /etc/modprobe.d/ehci-orion-sdis.conf
+exit 0

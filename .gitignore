@@ -1,0 +1,13 @@
+# checkpatch --strict writes this into the current directory
+.checkpatch-camelcase.*
+# cross-build.sh work directories, if placed inside the repo
+out/
+# kernel build products
+*.o
+*.ko
+*.mod
+*.mod.c
+.*.cmd
+.tmp_versions/
+modules.order
+Module.symvers

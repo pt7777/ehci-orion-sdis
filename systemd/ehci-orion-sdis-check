@@ -1,0 +1,58 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0
+#
+# Boot check for ehci_orion_sdis: read USB_MODE again ("recheck") and log a
+# warning (logger -p user.warning) if the module is missing or SDIS is not set
+# while enable=1.  Makes a silent fallback visible, e.g. after a kernel reflash.
+#
+# Exit status: 0 = OK or enable=0 (not checked); 1 = any warning, so that the
+# unit shows up in "systemctl --failed".
+#
+# SDIS_SYSMOD and SDIS_WAIT: for tests only.
+M=${SDIS_SYSMOD:-/sys/module/ehci_orion_sdis}
+WAIT=${SDIS_WAIT:-90}
+TAG=ehci-orion-sdis-check
+
+log() {	# $1 priority  $2 text
+	logger -t "$TAG" -p "user.$1" -- "$2"
+	echo "$2"
+}
+
+if [ ! -d "$M" ]; then
+	log warning "WARNING: module ehci_orion_sdis is not loaded, SDIS is not set (USB write drops may return)"
+	exit 1
+fi
+en=$(cat "$M/parameters/enable")
+
+# ehci_orion is loaded by udev; give it time if it is not there yet
+i=0
+while [ "$(cat "$M/parameters/state")" = none ] && [ "$i" -lt "$WAIT" ]; do
+	sleep 1
+	i=$((i + 1))
+done
+
+echo 1 > "$M/parameters/recheck"
+st=$(cat "$M/parameters/state")
+if [ "$st" = none ]; then
+	log warning "WARNING: ehci_orion_sdis is loaded, but no orion-ehci controller was found"
+	exit 1
+fi
+
+rc=0
+# here-document, not a pipe: rc must survive the loop
+while read -r name val sdis src when gone; do
+	if [ "$gone" = gone ]; then
+		log warning "WARNING: $name: controller not present ($val $sdis $src $when)"
+		rc=1
+	elif [ "$en" = Y ] && [ "$sdis" != sdis=1 ]; then
+		log warning "WARNING: $name: SDIS is NOT set ($val $sdis $src $when), USB write drops may return"
+		rc=1
+	elif [ "$en" = Y ]; then
+		log info "OK: $name $val $sdis ($src $when)"
+	else
+		log info "enable=0: $name $val $sdis ($src $when), not checked"
+	fi
+done <<EOF
+$st
+EOF
+exit $rc
